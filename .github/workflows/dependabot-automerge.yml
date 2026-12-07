@@ -1,0 +1,88 @@
+name: Dependabot npm patch auto-merge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: read
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      BASE_BRANCH: ${{ github.event.repository.default_branch }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      # Use the trusted default-branch revision. PR files are read as data only.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Merge eligible npm patch after CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          api="repos/$GH_REPO"
+          if [[ "$HEAD_BRANCH" != dependabot/npm_and_yarn/* ]]; then
+            exit 0
+          fi
+          pr=$(gh api --method GET "$api/pulls" -f state=open -f "base=$BASE_BRANCH" \
+            -f "head=${GH_REPO%/*}:$HEAD_BRANCH" |
+            jq -r --arg sha "$HEAD_SHA" \
+              '.[] | select(.user.login == "dependabot[bot]" and .head.sha == $sha and .draft == false) | .number')
+          if [[ -z "$pr" ]]; then
+            echo "The tested PR revision is no longer open."
+            exit 0
+          fi
+
+          jobs=$(gh api "$api/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs")
+          if ! jq -e 'any(.jobs[]; .name == "test" and .conclusion == "success")' <<<"$jobs" >/dev/null; then
+            echo "The CI test job did not pass."
+            exit 0
+          fi
+          base_sha=$(gh api "$api/commits/$BASE_BRANCH" --jq .sha)
+          comparison=$(gh api "$api/compare/$base_sha...$HEAD_SHA")
+          if ! jq -e --arg base "$base_sha" '
+            .merge_base_commit.sha == $base and
+            any(.files[]; .filename == "package-lock.json") and
+            all(.files[];
+              .status == "modified" and
+              (.filename == "package.json" or .filename == "package-lock.json"))
+          ' <<<"$comparison" >/dev/null; then
+            echo "The PR needs a rebase or changes files outside the npm manifest and lockfile."
+            exit 0
+          fi
+
+          inputs=$(mktemp -d)
+          trap 'rm -rf "$inputs"' EXIT
+          mkdir "$inputs/base" "$inputs/head"
+          for file in package.json package-lock.json; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "$api/contents/$file?ref=$base_sha" >"$inputs/base/$file"
+            gh api -H 'Accept: application/vnd.github.raw+json' "$api/contents/$file?ref=$HEAD_SHA" >"$inputs/head/$file"
+          done
+          if ! node .github/scripts/check-npm-patch.mjs "$inputs/base" "$inputs/head"; then
+            exit 0
+          fi
+          if [[ $(gh api "$api/commits/$BASE_BRANCH" --jq .sha) != "$base_sha" ]]; then
+            echo "The target branch moved while this PR was being checked."
+            exit 0
+          fi
+
+          # GitHub rejects the merge if the PR head changed after CI.
+          gh api --method PUT "$api/pulls/$pr/merge" -f "sha=$HEAD_SHA" -f merge_method=squash |
+            jq -e '.message, .merged'

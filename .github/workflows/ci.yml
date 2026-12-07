@@ -15,6 +15,7 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
+      - run: node --test .github/scripts/check-npm-patch.test.mjs
       - run: npm run test:coverage   # unit tests + 100% coverage gate on calculator.js
       - run: npm run typecheck       # tsc --checkJs over the simulation math
       - run: npm run lint
