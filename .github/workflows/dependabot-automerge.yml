@@ -28,7 +28,7 @@ jobs:
       RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
       # Use the trusted default-branch revision. PR files are read as data only.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
