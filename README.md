@@ -120,6 +120,8 @@ Chart.js comes from npm and is committed as a static copy in `vendor/`.
 For a new Chart.js Dependabot PR, open **Actions → Refresh vendored Chart.js →
 Run workflow**, select `main`, and enter the PR number. The job commits the
 refreshed bundle and source map to the PR branch and starts CI on that branch.
+If the PR branch predates the manual CI trigger, update it from `main` before
+running the workflow.
 
 To refresh the files locally after a version bump, run
 
