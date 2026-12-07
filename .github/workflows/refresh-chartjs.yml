@@ -1,0 +1,74 @@
+name: Refresh vendored Chart.js
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Dependabot Chart.js pull request number
+        required: true
+        type: number
+
+jobs:
+  refresh:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Find the Dependabot pull request branch
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull_request }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Enter a positive pull request number.' >&2
+            exit 1
+          fi
+          if ! target=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+            jq -er --arg repo "$GITHUB_REPOSITORY" --arg base "$DEFAULT_BRANCH" '
+              select(.state == "open" and .user.login == "dependabot[bot]"
+                and .head.repo.full_name == $repo and .base.ref == $base
+                and (.head.ref | startswith("dependabot/npm_and_yarn/chart.js-")))
+              | [.head.ref, .head.sha] | @tsv
+            '); then
+            echo 'Choose an open Chart.js Dependabot pull request from this repository into the default branch.' >&2
+            exit 1
+          fi
+          read -r branch sha <<< "$target"
+          printf 'branch=%s\nsha=%s\n' "$branch" "$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: lts/*
+          package-manager-cache: false
+      - name: Copy the locked Chart.js bundle and source map
+        run: |
+          npm ci --omit=dev --ignore-scripts
+          cp node_modules/chart.js/dist/chart.umd.js node_modules/chart.js/dist/chart.umd.js.map vendor/
+
+      - name: Push the vendor refresh and start CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          git add -- vendor/chart.umd.js vendor/chart.umd.js.map
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'Refresh vendored Chart.js'
+            git -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$BRANCH"
+          fi
+
+          # A push made with GITHUB_TOKEN does not start the pull_request workflow.
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"

@@ -57,12 +57,17 @@ try {
       const ids = ['chart', 'assetChart', 'pieChart', 'allocationPie', 'monteCarloChart'];
       if (!window.Chart) return null;
       return ids.map((id) => {
-        const c = document.getElementById(id);
-        return { id, ok: !!c && c.width > 0 && !!window.Chart.getChart(c) };
+        const canvas = document.getElementById(id);
+        const chart = canvas && window.Chart.getChart(canvas);
+        if (!chart || !canvas.width || !canvas.height) return { id, painted: false };
+
+        const { data } = chart.ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const painted = data.some((value, index) => index % 4 === 3 && value > 0);
+        return { id, painted };
       });
     });
     expect('window.Chart is available', canvases !== null);
-    for (const c of canvases || []) expect(`chart "${c.id}" rendered`, c.ok);
+    for (const { id, painted } of canvases || []) expect(`chart "${id}" painted pixels`, painted);
 
     expect('monte carlo summary cards present', (await page.locator('#mcSummary .card').count()) > 0);
     expect('monte carlo goal table populated', (await page.locator('#mcGoalTable tbody tr').count()) > 0);
