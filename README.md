@@ -73,8 +73,8 @@ npm test           # unit tests for the simulation math (node test.js)
 npm run test:coverage  # same tests under a 100% coverage gate on calculator.js (c8)
 npm run typecheck  # tsc --checkJs over calculator.js (static analysis, no build/emit)
 npm run lint       # eslint (needs Node >= 20)
-mise run verify  # headless-browser smoke test (loads the page, checks the
-                 # charts render and there are no JS errors; see test/smoke.js)
+mise run verify  # headless-browser smoke test (checks each chart paints pixels
+                 # and the page has no JS errors; see test/smoke.js)
 mise run e2e     # end-to-end browser scenarios: language toggle, opt-in
                  # persistence, export/import round-trip, reset, allocation
                  # switch + warning, nominal/real and log-scale toggles,
@@ -117,7 +117,11 @@ saved/exported files keep loading and the storage version stays `1`.
 ## Updating Chart.js
 
 Chart.js comes from npm and is committed as a static copy in `vendor/`.
-Dependabot opens PRs for new versions; after a bump, run
+For a new Chart.js Dependabot PR, open **Actions → Refresh vendored Chart.js →
+Run workflow**, select `main`, and enter the PR number. The job commits the
+refreshed bundle and source map to the PR branch and starts CI on that branch.
+
+To refresh the files locally after a version bump, run
 
 ```sh
 npm ci && npm run sync-vendor
