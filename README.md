@@ -1,5 +1,8 @@
 # Savings & Retirement Calculator (Austria) 🇦🇹
 
+[![GitHub Pages build and deployment](https://github.com/Yolgie/investment-visualizer/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/Yolgie/investment-visualizer/actions/workflows/pages/pages-build-deployment)
+[![CodeQL](https://github.com/Yolgie/investment-visualizer/actions/workflows/codeql.yml/badge.svg)](https://github.com/Yolgie/investment-visualizer/actions/workflows/codeql.yml)
+
 A tiny, browser-only investment visualization and retirement calculator with a
 simplified **Austrian tax model (KESt)**. No backend, no build step — just static
 files, ready for GitHub Pages.
