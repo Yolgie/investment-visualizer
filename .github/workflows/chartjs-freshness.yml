@@ -1,0 +1,44 @@
+name: Chart.js freshness
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/chartjs-freshness.yml
+      - package.json
+      - package-lock.json
+      - vendor/chart.umd.js
+      - vendor/chart.umd.js.map
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: lts/*
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Check Chart.js version against npm
+        run: |
+          installed=$(node -p "require('./node_modules/chart.js/package.json').version")
+          latest=$(npm view chart.js@latest version)
+          if [ "$installed" != "$latest" ]; then
+            printf 'Chart.js is pinned to %s, but npm latest is %s.\n' "$installed" "$latest"
+            exit 1
+          fi
+          printf 'Chart.js %s matches npm latest.\n' "$installed"
+      - name: Check vendored files match the npm package
+        run: |
+          npm run sync-vendor
+          changes=$(git status --porcelain --untracked-files=all -- vendor/)
+          if [ -n "$changes" ]; then
+            printf 'Vendored Chart.js differs from the npm package:\n%s\n' "$changes"
+            exit 1
+          fi

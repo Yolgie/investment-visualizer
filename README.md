@@ -2,6 +2,7 @@
 
 [![GitHub Pages build and deployment](https://github.com/Yolgie/investment-visualizer/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/Yolgie/investment-visualizer/actions/workflows/pages/pages-build-deployment)
 [![CodeQL](https://github.com/Yolgie/investment-visualizer/actions/workflows/codeql.yml/badge.svg)](https://github.com/Yolgie/investment-visualizer/actions/workflows/codeql.yml)
+[![Chart.js freshness](https://github.com/Yolgie/investment-visualizer/actions/workflows/chartjs-freshness.yml/badge.svg?branch=main)](https://github.com/Yolgie/investment-visualizer/actions/workflows/chartjs-freshness.yml)
 
 A tiny, browser-only investment visualization and retirement calculator with a
 simplified **Austrian tax model (KESt)**. No backend, no build step — just static
@@ -120,6 +121,9 @@ saved/exported files keep loading and the storage version stays `1`.
 ## Updating Chart.js
 
 Chart.js comes from npm and is committed as a static copy in `vendor/`.
+The Chart.js freshness badge reports whether that copy matches npm's latest
+release. The check runs daily and when Chart.js files change on `main`.
+
 For a new Chart.js Dependabot PR, open **Actions → Refresh vendored Chart.js →
 Run workflow**, select `main`, and enter the PR number. The job commits the
 refreshed bundle and source map to the PR branch and starts CI on that branch.
